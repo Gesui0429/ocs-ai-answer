@@ -25,7 +25,7 @@ def build_user_prompt(title: str, qtype: str, options: str | None,
                       search_context: str = "", blank_count: int = 0) -> str:
     lines = [f"题型：{qtype or 'unknown'}", f"题干：{title}"]
     if blank_count:
-        lines.append(f"答题框数量：{blank_count}。填空题数组长度必须与答题框数量一致。")
+        lines.append(f"子题数量：{blank_count}。答案数组长度必须与子题数量一致。" if qtype in COMPOSITE_TYPES else f"答题框数量：{blank_count}。填空题数组长度必须与答题框数量一致。")
     opts = parse_options(options)
     if opts:
         lines.append("选项或子题：")
@@ -34,7 +34,9 @@ def build_user_prompt(title: str, qtype: str, options: str | None,
                 opt = re.sub(r"^[A-Za-z][.．、:：)）]\s*", "", opt)
                 opt = f"{chr(65 + index)}. {opt}"
             lines.append(opt)
-    if qtype in SUBJECTIVE_TYPES:
+    if qtype in COMPOSITE_TYPES:
+        lines.append("按子题顺序返回答案字符串数组，一个子题对应一个答案，不遗漏任何子题。选择子题只返回实际可选的字母；简答、问答子题返回完整纯文本，不使用 Markdown 文本。不要把整段简答当成选项标识。")
+    elif qtype in SUBJECTIVE_TYPES:
         lines.append("请给出完整的纯文本答案，不使用 Markdown 文本。")
     elif qtype == "completion":
         lines.append("若题干实际为简答或论述，请返回完整纯文本答案，不使用 Markdown 文本；若为多空填空，请返回有序字符串数组。")
@@ -154,7 +156,7 @@ def normalize_answer(answer, qtype: str, options: str = "", blank_count: int = 0
         values = [str(v).strip() for v in answer]
         if any(not v for v in values):
             raise ValueError("Answer array contains an empty item")
-        if qtype == "completion" and blank_count and len(values) != blank_count:
+        if qtype in COMPOSITE_TYPES | {"completion"} and blank_count and len(values) != blank_count:
             raise ValueError("Answer count does not match the blank count")
         if qtype in SUBJECTIVE_TYPES:
             return plain_text("\n".join(values))

@@ -96,6 +96,15 @@ class TextAnswerTests(unittest.TestCase):
         self.assertNotEqual(a, compute_fingerprint("题目", "short_answer", "", 1))
         self.assertNotEqual(compute_fingerprint("题目", "single", "甲\n乙"), compute_fingerprint("题目", "single", "乙\n甲"))
 
+    def test_composite_question_child_types_and_count(self):
+        prompt = build_user_prompt("筛检评价", "reader", "(1)(简答题) 完善筛检流程", blank_count=1)
+        self.assertIn("子题数量：1", prompt)
+        self.assertIn("不使用 Markdown 文本", prompt)
+        self.assertIn("选择子题只返回实际可选的字母", prompt)
+        self.assertEqual(json.loads(parse_ai_response('{"answer":["一、目标\\n完整方案；包含引号。"]}', "reader", blank_count=1)), ["一、目标\n完整方案；包含引号。"])
+        with self.assertRaises(ValueError):
+            parse_ai_response('{"answer":["C"]}', "common_options", blank_count=2)
+
 
 class IntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

@@ -137,7 +137,9 @@ AI_EXTRA_BODY 的字段直接合并到 HTTP JSON 顶层，可传入 response_for
 
 ## 接入 OCS 网页脚本
 
-使用官方版 OCS 的用户，需要先安装本次修改版：[下载 ocs.common.user.js](https://github.com/Gesui0429/ocsjs/releases/download/ocs-5.8.1-text-20261210/ocs.common.user.js)。这是基于 OCS 5.8.1 的文字题适配构建，包含完整文本填写和超时修改。
+使用官方版 OCS 的用户，需要先安装本次修改版：[下载 ocs.common.user.js](https://github.com/Gesui0429/ocsjs/releases/download/ocs-5.8.1-text-20261210-r2/ocs.common.user.js)。这是基于 OCS 5.8.1 的文字题适配构建，包含完整文本填写和超时修改。
+
+本次构建补充超星阅读理解中的简答编辑器、混合选择与简答子题，以及共用选项题。公共选项和子题会一起作为题干提取；答案按子题顺序返回数组，并校验数组长度。填写前检查每个子题的目标控件，不把答案拼进 CSS 选择器，也不会把部分匹配标记为整题完成。编辑器工具栏和旧答案不会作为子题内容发送。
 
 在安装了 Tampermonkey 的浏览器中打开下载链接，确认安装；如果浏览器只下载文件，在 Tampermonkey 管理面板的“实用工具 → 从文件导入”中选择文件。停用旧的官方版 OCS，只启用一个版本；安装可能覆盖同名脚本，请检查管理面板中的安装状态。关闭旧的官方更新源，避免自动更新覆盖本次修改。刷新网课页面后，在“通用 → 全局设置”的外部题库配置中粘贴下面的 JSON。
 
