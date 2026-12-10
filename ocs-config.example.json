@@ -14,6 +14,6 @@
       "question_type": "${question_type}",
       "blank_count": "${blank_count}"
     },
-    "handler": "return (res) => res.code === 0 && res.data ? [res.data.question, res.data.answer, { preserve_text: res.data.answer_format === 'text' }] : undefined"
+    "handler": "return (res) => { if (!res || res.code !== 0 || !res.data) throw new Error((res && res.msg) || 'AI 题库返回无效响应'); return [res.data.question, res.data.answer, { preserve_text: res.data.answer_format === 'text' }]; }"
   }
 ]

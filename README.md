@@ -79,6 +79,8 @@ curl --fail http://127.0.0.1:5000/health
 
 ## OpenAI 兼容模型接入
 
+CLIProxyAPI 的 AI_BASE_URL 通常应填写 https://你的服务/v1，实际请求地址为 /v1/chat/completions。仅填写域名会请求 /chat/completions，可能返回 404；可用 /v1/models 验证路径及模型名称。DeepSeek 官方等支持根路径的接口仍按其文档填写。修改 .env 后需要重启服务。
+
 所有模型都使用同一种 POST /chat/completions 请求格式：model、messages、stream:false，加上适用的 token 上限和思考参数。不使用 Responses API。AI_BASE_URL 可以填写 API 基础地址，也可以填写完整的 /chat/completions 地址。
 
 auto 会识别现代 GPT / o 系列和 DeepSeek。旧模型或不明模型不默认发送思考参数；第三方 OpenAI 兼容接口可手动指定 AI_REASONING_FORMAT 和 AI_TOKEN_PARAMETER。模型名称必须填写供应商实际支持的 API ID，不会将展示名称自动替换为另一模型。
@@ -140,6 +142,8 @@ AI_EXTRA_BODY 的字段直接合并到 HTTP JSON 顶层，可传入 response_for
 在安装了 Tampermonkey 的浏览器中打开下载链接，确认安装；如果浏览器只下载文件，在 Tampermonkey 管理面板的“实用工具 → 从文件导入”中选择文件。停用旧的官方版 OCS，只启用一个版本；安装可能覆盖同名脚本，请检查管理面板中的安装状态。关闭旧的官方更新源，避免自动更新覆盖本次修改。刷新网课页面后，在“通用 → 全局设置”的外部题库配置中粘贴下面的 JSON。
 
 将 [ocs-config.example.json](ocs-config.example.json) 的内容粘贴到 OCS 的外部题库配置。修改服务地址和 data.token，使其与 AUTH_TOKEN 一致。
+
+配置中的 handler 会将后端错误显示为搜题错误，例如鉴权失败、AI API 404、超时或解析失败，避免静默返回空答案。更新服务后，需要重新复制题库配置到 OCS；已导入的配置不会自动同步。OCS 显示“完成”表示题目处理流程结束，具体填写结果应查看各题的搜题记录。
 
 配置使用 GM_xmlhttpRequest 和 responseType: json。若后端与浏览器不在同一台设备，把 localhost 换成浏览器可访问的服务器地址，并在脚本管理器中允许访问该地址。全域名通用版用户脚本已包含 @connect *。
 
