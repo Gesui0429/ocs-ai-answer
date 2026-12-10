@@ -42,6 +42,12 @@ cp .env.example .env
 | AI_API_KEY | 空 | AI API 密钥，必须自行填写 |
 | AI_MODEL | gpt-4o-mini | 模型名称 |
 | AI_TEMPERATURE | 0.3 | 生成温度 |
+| AI_REASONING_FORMAT | auto | 思考参数格式：auto / openai / deepseek / none |
+| AI_REASONING_EFFORT | high | 思考强度；default 表示不指定，使用模型默认值 |
+| AI_THINKING | auto | auto / enabled / disabled；关闭时 DeepSeek 使用 thinking，OpenAI 使用 reasoning_effort=none |
+| AI_TOKEN_PARAMETER | auto | auto / max_tokens / max_completion_tokens |
+| AI_TEMPERATURE_MODE | auto | auto / always / never；auto 省略不适用于思考模式的温度参数 |
+| AI_EXTRA_BODY | {} | 额外的顶层请求参数，JSON 对象 |
 | AI_MAX_TOKENS_DEEP | 4096 | 每次回复上限，截断时重试并提高至最多 32768 |
 | AI_TIMEOUT | 60 | 单次 AI HTTP 请求超时，秒 |
 | AI_MAX_RETRIES | 3 | 最多请求次数 |
@@ -53,6 +59,62 @@ cp .env.example .env
 | DEBUG | false | 调试日志 |
 
 超时应满足 QUERY_TIMEOUT 小于 OCS 搜题超时。修改后的 OCS 默认为 300 秒，可在“通用 → 全局设置 → 高级设置 → 搜题最大耗时”中调整，最大 600 秒；原来保存的默认值 120 秒自动迁移至 300 秒，其他自定义值继续保留。
+
+## OpenAI 兼容模型接入
+
+所有模型都使用同一种 POST /chat/completions 请求格式：model、messages、stream:false，加上适用的 token 上限和思考参数。不使用 Responses API。AI_BASE_URL 可以填写 API 基础地址，也可以填写完整的 /chat/completions 地址。
+
+auto 会识别现代 GPT / o 系列和 DeepSeek。旧模型或不明模型不默认发送思考参数；第三方 OpenAI 兼容接口可手动指定 AI_REASONING_FORMAT 和 AI_TOKEN_PARAMETER。模型名称必须填写供应商实际支持的 API ID，不会将展示名称自动替换为另一模型。
+
+### GPT-6.2 Sol
+
+```env
+AI_BASE_URL=https://api.openai.com/v1
+AI_API_KEY=你的密钥
+AI_MODEL=gpt-6.2-sol
+AI_REASONING_FORMAT=auto
+AI_REASONING_EFFORT=high
+AI_TOKEN_PARAMETER=auto
+AI_TEMPERATURE_MODE=auto
+AI_MAX_TOKENS_DEEP=16384
+```
+
+此配置发送 reasoning_effort:high 和 max_completion_tokens，不发送 temperature。token 预算包含模型思考和最终答案；思考模型建议从 16384 起调整预算。GPT-6.2 Sol / Astra 不接受 none，设置 disabled 时会报告配置错误，不会悄悄降低思考强度。
+
+### DeepSeek-V4.1 Flash
+
+```env
+AI_BASE_URL=https://api.deepseek.com
+AI_API_KEY=你的密钥
+AI_MODEL=deepseek-flash
+AI_REASONING_FORMAT=auto
+AI_REASONING_EFFORT=high
+AI_THINKING=auto
+AI_MAX_TOKENS_DEEP=16384
+```
+
+官方 API ID 为 deepseek-flash。此配置发送 max_tokens、thinking:{type:enabled} 和 reasoning_effort:high，省略 temperature。DeepSeek 原生强度为 none / low / high / max；minimal 映射 low，medium / xhigh 映射 high，ultra 映射 max。关闭思考可设 AI_THINKING=disabled 或 AI_REASONING_EFFORT=none。
+
+### 其他 OpenAI 兼容接口
+
+```env
+AI_BASE_URL=https://你的服务/v1
+AI_API_KEY=你的密钥
+AI_MODEL=供应商实际模型ID
+AI_REASONING_FORMAT=openai
+AI_REASONING_EFFORT=medium
+AI_TOKEN_PARAMETER=max_tokens
+AI_TEMPERATURE_MODE=never
+AI_EXTRA_BODY='{"response_format":{"type":"json_object"}}'
+```
+
+只支持传统 Chat Completions 的模型可设 AI_REASONING_FORMAT=none；这表示不发送思考控制参数，模型自身的默认行为仍由供应商决定。支持的思考强度由具体模型决定，可以设置 default 使用模型默认值。
+
+AI_EXTRA_BODY 的字段直接合并到 HTTP JSON 顶层，可传入 response_format、top_p 等供应商扩展；无需再套一层 SDK 的 extra_body。值为 null 时省略对应字段。model、messages、stream 和 token 上限使用专门配置，不能通过扩展参数覆盖。
+
+解析时只读取 message.content 的最终文本，兼容字符串和文本块数组；不把 reasoning_content 当成最终答案。拒答、只有思考没有答案、截断和无效答案不写入缓存。改变模型或思考配置后，可用 /reload 重新生成已有缓存题目。
+
+参数依据：[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[OpenAI Reasoning](https://developers.openai.com/api/docs/guides/reasoning)、[DeepSeek Thinking Mode](https://api-docs.deepseek.com/guides/thinking_mode)、[DeepSeek 模型名称](https://api-docs.deepseek.com/quick_start/pricing)。
 
 ## 接入 OCS 网页脚本
 

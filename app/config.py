@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+from typing import Any, Literal
 
 
 class Settings(BaseSettings):
@@ -14,6 +15,12 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "gpt-4o-mini"
     ai_temperature: float = 0.3
+    ai_reasoning_format: Literal["auto", "openai", "deepseek", "none"] = "auto"
+    ai_reasoning_effort: Literal["default", "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] = "high"
+    ai_thinking: Literal["auto", "enabled", "disabled"] = "auto"
+    ai_token_parameter: Literal["auto", "max_tokens", "max_completion_tokens"] = "auto"
+    ai_temperature_mode: Literal["auto", "always", "never"] = "auto"
+    ai_extra_body: dict[str, Any] = Field(default_factory=dict)
     ai_max_tokens: int = 500
     ai_max_tokens_deep: int = Field(4096, ge=256, le=32768)
     ai_timeout: int = Field(60, ge=1, le=240)

@@ -4,6 +4,7 @@ import logging
 import httpx
 
 from app.config import settings
+from app.chat_api import build_chat_payload, chat_url, extract_chat_answer
 from app.prompt_builder import SYSTEM_PROMPT_DEEP, build_user_prompt, parse_ai_response
 
 logger = logging.getLogger(__name__)
@@ -26,28 +27,12 @@ async def close_client() -> None:
 
 async def _call_ai(system_prompt: str, user_prompt: str, max_tokens: int) -> tuple[str, str]:
     resp = await get_client().post(
-        f"{settings.ai_base_url.rstrip('/')}/chat/completions",
-        json={
-            "model": settings.ai_model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "temperature": settings.ai_temperature,
-            "max_tokens": max_tokens,
-        },
+        chat_url(settings.ai_base_url),
+        json=build_chat_payload(settings, system_prompt, user_prompt, max_tokens),
         headers={"Authorization": f"Bearer {settings.ai_api_key}", "Content-Type": "application/json"},
     )
     resp.raise_for_status()
-    data = resp.json()
-    try:
-        choice = data["choices"][0]
-        content = choice["message"].get("content") or ""
-        if not isinstance(content, str):
-            raise ValueError("AI content must be text")
-        return content.strip(), choice.get("finish_reason", "unknown")
-    except (KeyError, IndexError, TypeError) as exc:
-        raise ValueError("Invalid AI response structure") from exc
+    return extract_chat_answer(resp.json())
 
 
 async def _query_ai(title: str, options: str, qtype: str, blank_count: int) -> str:
