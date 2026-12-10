@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Query
 from app.ai_client import query_ai
 from app.database import get_question, upsert_question, get_stats
 from app.models import QueryRequest, QueryResponse, QueryData, StatsResponse, StatsData
+from app.prompt_builder import normalize_answer
 from app.question_types import is_text_answer, normalize_question_type
 from app.utils import normalize, compute_fingerprint, compute_options_hash
 
@@ -34,7 +35,15 @@ async def _process_question(
         cached = await get_question(fingerprint)
         if cached is not None:
             _cache_hits += 1
-            return QueryResponse(code=0, data=_data(title, cached["answer"], qtype), msg="success (cached)")
+            answer = cached["answer"]
+            if qtype == "unknown":
+                try:
+                    answer = normalize_answer(answer, qtype, options, blank_count)
+                except ValueError:
+                    # Re-query invalid legacy choices rather than returning them.
+                    cached = None
+            if cached is not None:
+                return QueryResponse(code=0, data=_data(title, answer, qtype), msg="success (cached)")
 
     async def generate() -> str:
         answer = await query_ai(title, options, qtype, blank_count)

@@ -56,6 +56,19 @@ class TextAnswerTests(unittest.TestCase):
         self.assertEqual(parse_ai_response("答案：\n" + value, "short_answer"), value)
         self.assertEqual(parse_ai_response('{"answer":"## 原因\\n**内容**\\n- 结论"}', "essay"), "原因\n内容\n结论")
 
+    def test_unknown_type_choice_answers_use_supplied_options(self):
+        options = "整群抽样调查对于总体是抽查\n普查结果绝对比抽查可靠\n当样本量接近总体时宜用普查\n抽样调查的基本原则是抽样必须随机化，样本足够大\n抽查比普查更容易设计"
+        selected = json.dumps([options.splitlines()[i] for i in [0, 2, 3]], ensure_ascii=False)
+        for answer in [["A", "C", "D"], "ACD", "a,c,d", json.dumps(["A", "C", "D"])]:
+            with self.subTest(answer=answer):
+                self.assertEqual(parse_ai_response(json.dumps({"answer": answer}), "unknown", options), selected)
+        self.assertEqual(parse_ai_response('{"answer":"B"}', "unknown", options), options.splitlines()[1])
+        with self.assertRaises(ValueError):
+            parse_ai_response('{"answer":["A","Z"]}', "unknown", options)
+        self.assertEqual(parse_ai_response('{"answer":["A","C"]}', "line", options), '["A", "C"]')
+        self.assertEqual(parse_ai_response('{"answer":["A","C"]}', "unknown", options, blank_count=2), '["A", "C"]')
+        self.assertEqual(parse_ai_response('{"answer":"TCP"}', "unknown", "TCP\nUDP"), "TCP")
+
     def test_code_and_json_braces(self):
         code = '#include <stdio.h>\nint main() { printf("hello"); return 0; }'
         self.assertEqual(parse_ai_response(json.dumps({"answer": code}), "programming"), code)
@@ -133,6 +146,18 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             results = await asyncio.gather(*requests)
             self.assertEqual(call.call_count, 1)
             self.assertTrue(all(r.json()["data"]["answer"] == "北京" for r in results))
+
+    async def test_legacy_unknown_choice_cache_is_mapped_without_ai(self):
+        title = "关于现况调查的叙述，下列哪些是正确的?"
+        options = "整群抽样调查对于总体是抽查\n普查结果绝对比抽查可靠\n当样本量接近总体时宜用普查\n抽样调查的基本原则是抽样必须随机化，样本足够大\n抽查比普查更容易设计"
+        fingerprint = compute_fingerprint(title, "unknown", options)
+        await database.upsert_question(fingerprint, title, options, "unknown", '["A", "C", "D"]', "")
+        with patch("app.ai_client._call_ai", AsyncMock()) as call:
+            response = (await self.client.get("/query", params={"title": title, "options": options, "type": "unknown"})).json()
+            self.assertEqual(response["code"], 0)
+            self.assertEqual(response["msg"], "success (cached)")
+            self.assertEqual(json.loads(response["data"]["answer"]), [options.splitlines()[i] for i in [0, 2, 3]])
+            call.assert_not_awaited()
 
     async def test_truncation_is_retried_and_not_cached(self):
         settings.ai_max_retries = 2

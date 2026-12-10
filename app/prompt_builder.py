@@ -82,6 +82,29 @@ def normalize_answer(answer, qtype: str, options: str = "", blank_count: int = 0
     if answer is None or answer == "" or answer == [] or (isinstance(answer, str) and not answer.strip()):
         raise ValueError("AI did not provide an answer")
     opts = [_option_text(opt) for opt in parse_options(options)]
+    if qtype == "unknown" and not blank_count and len(opts) >= 2:
+        # Some OCS workers discover the type only after requesting the answer.
+        # Map unmistakable choice answers even without platform type metadata.
+        choice = answer
+        if isinstance(choice, str):
+            try:
+                decoded = json.loads(choice)
+                if isinstance(decoded, list):
+                    choice = decoded
+            except json.JSONDecodeError:
+                pass
+        if isinstance(choice, list) and choice and all(
+            isinstance(v, str) and (v.strip() in opts or re.fullmatch(r"[A-Za-z]", v.strip()))
+            for v in choice
+        ):
+            return normalize_answer(choice, "multiple", options)
+        if isinstance(choice, str):
+            value = choice.strip()
+            if value in opts:
+                return normalize_answer(value, "single", options)
+            if re.fullmatch(r"[A-Za-z](?:[\s#，,、;；|]*[A-Za-z])*", value):
+                letters = re.findall(r"[A-Za-z]", value)
+                return normalize_answer(letters, "single" if len(letters) == 1 else "multiple", options)
     if qtype == "judgement":
         if isinstance(answer, bool):
             return "正确" if answer else "错误"
