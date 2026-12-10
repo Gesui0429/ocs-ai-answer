@@ -156,6 +156,21 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(call.call_count, 1)
             self.assertTrue(all(r.json()["data"]["answer"] == "北京" for r in results))
 
+    async def test_definition_chinese_policy_does_not_reuse_old_english_cache(self):
+        import hashlib
+        title = "infectious disease epidemiology"
+        old_key = hashlib.sha256(json.dumps([2, title, "definition", "", 1], ensure_ascii=False).encode()).hexdigest()
+        await database.upsert_question(old_key, title, "", "definition", "The study of infectious diseases.", "")
+        chinese = "传染病流行病学是研究传染病在人群中的分布、传播规律及防治措施的学科。"
+        params = {"title": title, "type": "completion", "question_type": "cx:5", "blank_count": 1}
+        with patch("app.ai_client._call_ai", AsyncMock(return_value=(json.dumps({"answer": chinese}), "stop"))) as call:
+            first = (await self.client.get("/query", params=params)).json()
+            second = (await self.client.get("/query", params=params)).json()
+            self.assertEqual(first["data"]["answer"], chinese)
+            self.assertEqual(second["msg"], "success (cached)")
+            self.assertEqual(call.await_count, 1)
+            self.assertEqual((await database.get_stats())["total"], 2)
+
     async def test_legacy_unknown_choice_cache_is_mapped_without_ai(self):
         title = "关于现况调查的叙述，下列哪些是正确的?"
         options = "整群抽样调查对于总体是抽查\n普查结果绝对比抽查可靠\n当样本量接近总体时宜用普查\n抽样调查的基本原则是抽样必须随机化，样本足够大\n抽查比普查更容易设计"
@@ -198,9 +213,13 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unusable_answer_reports_parse_error_without_caching(self):
         settings.ai_max_retries = 1
-        with patch("app.ai_client._call_ai", AsyncMock(return_value=('{"answer":null}', "stop"))):
+        with patch("app.ai_client._call_ai", AsyncMock(return_value=('{"answer":null}', "stop"))) as call:
             result = (await self.client.get("/query", params={"title": "未知题目", "type": "completion"})).json()
+            repeated = (await self.client.get("/query", params={"title": "未知题目", "type": "completion"})).json()
+            self.assertEqual(repeated["code"], 3)
+            self.assertEqual(call.await_count, 2)
         self.assertEqual(result["code"], 3)
+        self.assertIn("表格", result["msg"])
         self.assertEqual((await database.get_stats())["total"], 0)
 
 

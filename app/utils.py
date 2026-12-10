@@ -10,7 +10,8 @@ def normalize(text: str | None) -> str:
 def compute_fingerprint(title: str, qtype: str, options: str, blank_count: int = 0) -> str:
     # Version the cache to avoid reusing answers produced by the old, lossy parser.
     import json
-    raw = json.dumps([2, normalize(title), normalize(qtype), normalize(options), blank_count], ensure_ascii=False)
+    version = "definition-zh-v1" if normalize(qtype) == "definition" else 2
+    raw = json.dumps([version, normalize(title), normalize(qtype), normalize(options), blank_count], ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 

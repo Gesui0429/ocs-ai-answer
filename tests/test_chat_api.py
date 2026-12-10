@@ -152,7 +152,13 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             with patch("app.ai_client.get_client", return_value=client), \
                  patch.object(settings, "ai_model", "gpt-6.2-sol"), \
                  patch.object(settings, "ai_api_key", "test-only"), \
-                 patch.object(settings, "ai_base_url", "https://example.invalid/v1"):
+                 patch.object(settings, "ai_base_url", "https://example.invalid/v1"), \
+                 patch.object(settings, "ai_reasoning_effort", "high"), \
+                 patch.object(settings, "ai_reasoning_format", "auto"), \
+                 patch.object(settings, "ai_thinking", "auto"), \
+                 patch.object(settings, "ai_token_parameter", "auto"), \
+                 patch.object(settings, "ai_temperature_mode", "auto"), \
+                 patch.object(settings, "ai_extra_body", {}):
                 self.assertEqual(await _call_ai("system", "question", 16384), ('{"answer":"北京"}', "stop"))
         request = captured[0]
         self.assertEqual(str(request.url), "https://example.invalid/v1/chat/completions")
