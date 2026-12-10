@@ -34,6 +34,23 @@ cp .env.example .env
 
 本机使用可将监听地址设为 127.0.0.1。服务不会自动配置 API Key。
 
+### Linux 常驻部署
+
+仓库提供 [systemd 用户服务](deploy/ocs-ai-answer.service)，默认目录为 ~/ocs-text-adaptation/ocs-ai-answer，监听 0.0.0.0:5000。如果安装在其他位置，修改服务中的 WorkingDirectory、EnvironmentFile 和 ExecStart。
+
+先完成虚拟环境和 .env 配置，设置 AUTH_TOKEN 作为题库访问密码，然后执行：
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp deploy/ocs-ai-answer.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now ocs-ai-answer.service
+sudo loginctl enable-linger "$USER"
+curl --fail http://127.0.0.1:5000/health
+```
+
+服务在退出 SSH 后继续运行，并在 Linux 启动时启动。修改 .env 后执行 systemctl --user restart ocs-ai-answer.service；查看日志使用 journalctl --user -u ocs-ai-answer.service -n 50 --no-pager。/health 仅确认服务存活，AI_API_KEY 为空时仍无法生成答案。
+
 ## 配置
 
 | 环境变量 | 默认值 | 用途 |
@@ -117,6 +134,10 @@ AI_EXTRA_BODY 的字段直接合并到 HTTP JSON 顶层，可传入 response_for
 参数依据：[OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)、[OpenAI Reasoning](https://developers.openai.com/api/docs/guides/reasoning)、[DeepSeek Thinking Mode](https://api-docs.deepseek.com/guides/thinking_mode)、[DeepSeek 模型名称](https://api-docs.deepseek.com/quick_start/pricing)。
 
 ## 接入 OCS 网页脚本
+
+使用官方版 OCS 的用户，需要先安装本次修改版：[下载 ocs.common.user.js](https://github.com/Gesui0429/ocsjs/releases/download/ocs-5.8.1-text-20261210/ocs.common.user.js)。这是基于 OCS 5.8.1 的文字题适配构建，包含完整文本填写和超时修改。
+
+在安装了 Tampermonkey 的浏览器中打开下载链接，确认安装；如果浏览器只下载文件，在 Tampermonkey 管理面板的“实用工具 → 从文件导入”中选择文件。停用旧的官方版 OCS，只启用一个版本；安装可能覆盖同名脚本，请检查管理面板中的安装状态。关闭旧的官方更新源，避免自动更新覆盖本次修改。刷新网课页面后，在“通用 → 全局设置”的外部题库配置中粘贴下面的 JSON。
 
 将 [ocs-config.example.json](ocs-config.example.json) 的内容粘贴到 OCS 的外部题库配置。修改服务地址和 data.token，使其与 AUTH_TOKEN 一致。
 

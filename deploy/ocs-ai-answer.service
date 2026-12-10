@@ -1,0 +1,17 @@
+[Unit]
+Description=OCS AI text question bank
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/ocs-text-adaptation/ocs-ai-answer
+EnvironmentFile=%h/ocs-text-adaptation/ocs-ai-answer/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/ocs-text-adaptation/ocs-ai-answer/.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 5000 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target
