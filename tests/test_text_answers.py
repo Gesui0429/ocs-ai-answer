@@ -162,6 +162,13 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/query")).json()["code"], 4)
         self.assertEqual((await self.client.get("/query", params={"title": "题目", "blank_count": -1})).status_code, 422)
 
+    async def test_unusable_answer_reports_parse_error_without_caching(self):
+        settings.ai_max_retries = 1
+        with patch("app.ai_client._call_ai", AsyncMock(return_value=('{"answer":null}', "stop"))):
+            result = (await self.client.get("/query", params={"title": "未知题目", "type": "completion"})).json()
+        self.assertEqual(result["code"], 3)
+        self.assertEqual((await database.get_stats())["total"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

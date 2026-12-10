@@ -64,6 +64,7 @@ async def _query_ai(title: str, options: str, qtype: str, blank_count: int) -> s
     max_tokens = settings.ai_max_tokens_deep
     last_error = "No usable AI answer"
     for attempt in range(settings.ai_max_retries):
+        parse_error = None
         try:
             content, finish = await _call_ai(SYSTEM_PROMPT_DEEP, prompt, max_tokens)
             if finish == "length":
@@ -74,7 +75,11 @@ async def _query_ai(title: str, options: str, qtype: str, blank_count: int) -> s
                 raise ValueError("AI declined to answer this question")
             if not content:
                 raise ValueError("AI returned an empty answer")
-            return parse_ai_response(content, qtype, options, blank_count)
+            try:
+                return parse_ai_response(content, qtype, options, blank_count)
+            except ValueError as exc:
+                parse_error = exc
+                raise
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             # Do not expose the provider response body, which may contain account data.
@@ -88,6 +93,8 @@ async def _query_ai(title: str, options: str, qtype: str, blank_count: int) -> s
         logger.warning("AI attempt %d/%d failed: %s", attempt + 1, settings.ai_max_retries, last_error)
         if attempt + 1 < settings.ai_max_retries:
             await asyncio.sleep(2 * (attempt + 1))
+    if parse_error is not None:
+        raise parse_error
     raise RuntimeError(last_error)
 
 
@@ -98,5 +105,5 @@ async def query_ai(title: str, options: str, qtype: str, blank_count: int = 0) -
         return await asyncio.wait_for(
             _query_ai(title, options, qtype, blank_count), timeout=settings.query_timeout
         )
-    except TimeoutError as exc:
+    except asyncio.TimeoutError as exc:
         raise RuntimeError(f"AI question timed out after {settings.query_timeout}s") from exc
