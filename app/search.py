@@ -1,6 +1,7 @@
 import logging
 import re
 import asyncio
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ async def _search_single(query: str, max_results: int = 3) -> list[str]:
         def _sync():
             from ddgs import DDGS
             items = []
-            with DDGS() as ddgs:
+            with DDGS(timeout=settings.web_search_timeout) as ddgs:
                 for r in ddgs.text(query, max_results=max_results):
                     title = r.get('title', '')
                     body = r.get('body', '')

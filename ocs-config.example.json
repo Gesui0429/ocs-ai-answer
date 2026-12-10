@@ -1,0 +1,19 @@
+[
+  {
+    "name": "AI 文字题库",
+    "homepage": "http://localhost:5000/",
+    "url": "http://localhost:5000/query",
+    "method": "get",
+    "type": "GM_xmlhttpRequest",
+    "responseType": "json",
+    "data": {
+      "token": "",
+      "title": "${title}",
+      "options": "${options}",
+      "type": "${type}",
+      "question_type": "${question_type}",
+      "blank_count": "${blank_count}"
+    },
+    "handler": "return (res) => res.code === 0 && res.data ? [res.data.question, res.data.answer, { preserve_text: res.data.answer_format === 'text' }] : undefined"
+  }
+]

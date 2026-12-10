@@ -1,7 +1,10 @@
 import aiosqlite
+import asyncio
+from pathlib import Path
 from app.config import settings
 
 _db: aiosqlite.Connection | None = None
+_db_lock = asyncio.Lock()
 
 SCHEMA_TABLE = """
 CREATE TABLE IF NOT EXISTS questions (
@@ -25,12 +28,20 @@ CREATE INDEX IF NOT EXISTS idx_questions_fingerprint ON questions (fingerprint)
 
 async def get_db() -> aiosqlite.Connection:
     global _db
-    if _db is None:
-        _db = await aiosqlite.connect(settings.database_path)
-        _db.row_factory = aiosqlite.Row
-        await _db.execute(SCHEMA_TABLE)
-        await _db.execute(SCHEMA_INDEX)
-        await _db.commit()
+    async with _db_lock:
+        if _db is None:
+            if settings.database_path != ":memory:":
+                Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
+            db = await aiosqlite.connect(settings.database_path)
+            try:
+                db.row_factory = aiosqlite.Row
+                await db.execute(SCHEMA_TABLE)
+                await db.execute(SCHEMA_INDEX)
+                await db.commit()
+            except BaseException:
+                await db.close()
+                raise
+            _db = db
     return _db
 
 

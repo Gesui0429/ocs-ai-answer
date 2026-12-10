@@ -46,7 +46,7 @@ async def lifespan(app: FastAPI):
     await close_db()
 
 
-app = FastAPI(title="OCS AI Question Bank", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="OCS AI Question Bank", version="1.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -73,7 +73,7 @@ async def auth_middleware(request: Request, call_next):
                 pass
 
         if token != settings.auth_token:
-            logger.warning("Auth rejected: token=%s from %s", token, request.client)
+            logger.warning("Auth rejected from %s", request.client)
             return JSONResponse(
                 status_code=200,
                 content={"code": 1, "data": None, "msg": "Invalid or missing token"},

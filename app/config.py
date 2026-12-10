@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -14,11 +15,14 @@ class Settings(BaseSettings):
     ai_model: str = "gpt-4o-mini"
     ai_temperature: float = 0.3
     ai_max_tokens: int = 500
-    ai_max_tokens_deep: int = 1024
-    ai_timeout: int = 30
+    ai_max_tokens_deep: int = Field(4096, ge=256, le=32768)
+    ai_timeout: int = Field(60, ge=1, le=240)
+    ai_max_retries: int = Field(3, ge=1, le=5)
+    query_timeout: int = Field(240, ge=1, le=600)
 
     # Web Search
     web_search: bool = True
+    web_search_timeout: int = Field(15, ge=1, le=60)
 
     # Server
     server_host: str = "0.0.0.0"

@@ -5,11 +5,15 @@ class QueryRequest(BaseModel):
     title: str = Field(default="", description="Question text")
     options: str | None = Field(None, description="Options separated by \\n")
     type: str | None = Field(None, description="Question type: single/multiple/judgement/completion")
+    question_type: str = Field("", description="Original platform type, e.g. cx:2 or 简答题")
+    blank_count: int = Field(0, ge=0, le=100, description="Number of answer editors/blanks, if known")
 
 
 class QueryData(BaseModel):
     question: str
     answer: str
+    type: str = "unknown"
+    answer_format: str = "text"
 
 
 class QueryResponse(BaseModel):
